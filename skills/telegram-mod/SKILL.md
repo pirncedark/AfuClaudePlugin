@@ -12,13 +12,13 @@ doner; sorularini Telegram'a sorar, cevabini Telegram'dan alir.
 
 ## Kurulum
 1. `@BotFather`'dan bot al, token'i `.env` icine `MCP_TELEGRAM_TOKEN` olarak yaz.
-2. Kendi chat id'ni `@userinfobot`'tan al, `MCP_TELEGRAM_CHAT_ID` olarak yaz.
+2. `MCP_TELEGRAM_CHAT_ID=123456789` örneğindeki sayıyı kendi özel kullanıcı kimliğinle değiştir. Ayar yoksa alım durur.
 3. `pip install requests`
 4. Bu repoyu skills dizinine bagla (bkz. README).
 
 ## ⛔ TEMEL KURAL — Telegram tek kanal
 - **Butun sorular Telegram'dan sorulur.** Terminalde soru sorup bekleme — soruyu
-  Telegram'a gonder, cevabi `gelen_mesajlar.jsonl`'den oku.
+  Telegram'a gonder, cevabi yalnız `python scripts/tg_dinleyici.py --pending` çıktısından oku.
 - **Butun cevaplar/raporlar Telegram'a gider.** Terminal ciktisi sadece ozet.
 - Onay/teyit isteyen her is (canliya push, silme, toplu islem) → teyidi Telegram'dan
   iste, gelen cevaba gore ilerle.
@@ -32,9 +32,9 @@ doner; sorularini Telegram'a sorar, cevabini Telegram'dan alir.
 yakalar):
 - Calisiyor mu: `telegram_kuyruk/tg_dinleyici.log` son satiri taze mi? Degilse baslat:
   `pythonw scripts/tg_dinleyici.py &`
-- Her turda mesajlari DOSYADAN oku: `telegram_kuyruk/gelen_mesajlar.jsonl` icinde
-  `"durum": "bekliyor"` satirlar = yeni mesaj. Isleyince satiri
-  `"durum": "tamamlandi"` yap (dosyayi yeniden yaz).
+- Her turda yalnız `python scripts/tg_dinleyici.py --pending` çıktısını işle.
+  Hata olursa dur. Ham kuyruktan görev veya yanıt alma. Yalnız doğrulanmış kaydın eklerini aç.
+  İşlenince kuyrukta aynı update_id ve kimliklere sahip satırın durumunu `tamamlandi` yap.
 - Bekleyen yoksa sessiz tur (Telegram'a rapor GONDERME, spam yapma).
 - ⛔ **Ayni botu iki surec dinlemez.** Ikinci surec `409 Conflict` alir ve mesaj
   calinir. Dinleyici acikken baska bir poll script'i CALISTIRMA.

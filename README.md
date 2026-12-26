@@ -65,7 +65,7 @@ Everything lives in `.env` (see `.env.example`):
 | Variable | Where to get it |
 |---|---|
 | `MCP_TELEGRAM_TOKEN` | `@BotFather` → create a bot → copy the token |
-| `MCP_TELEGRAM_CHAT_ID` | message `@userinfobot` → it replies with your id |
+| `MCP_TELEGRAM_CHAT_ID` | Your private user ID (e.g. `123456789`). Required for incoming messages. |
 
 `.env`, logs and `telegram_kuyruk/` are gitignored. Never commit real values.
 
@@ -101,9 +101,7 @@ messages, do the work, report back.
 pythonw scripts/tg_dinleyici.py &     # long-poll listener, runs in the background
 ```
 
-The listener writes every message to `telegram_kuyruk/gelen_mesajlar.jsonl` with
-`"durum": "bekliyor"` (pending); the loop reads the file instead of polling the API
-itself. Photos land in `gelen_resimler/`, documents (zip/csv/xlsx) in
+Only authorized private messages are queued. Read pending jobs with `python scripts/tg_dinleyici.py --pending`. Photos land in `gelen_resimler/`, documents (zip/csv/xlsx) in
 `gelen_dosyalar/`.
 
 **Only one process may long-poll a bot.** A second one gets `409 Conflict` and
@@ -227,7 +225,7 @@ Her şey `.env` içinde (`.env.example`'a bak):
 | Değişken | Nereden alınır |
 |---|---|
 | `MCP_TELEGRAM_TOKEN` | `@BotFather` → bot oluştur → token'ı kopyala |
-| `MCP_TELEGRAM_CHAT_ID` | `@userinfobot`'a mesaj at → id'ni yazar |
+| `MCP_TELEGRAM_CHAT_ID` | Özel kullanıcı kimliğin (ör. `123456789`). Ayar yoksa mesaj alınmaz. |
 
 `.env`, log'lar ve `telegram_kuyruk/` git'e girmez. Gerçek değerleri asla commit'leme.
 
@@ -263,9 +261,7 @@ oku, işi yap, sonucu raporla.
 pythonw scripts/tg_dinleyici.py &     # arka planda sürekli dinleyici
 ```
 
-Dinleyici her mesajı `telegram_kuyruk/gelen_mesajlar.jsonl` dosyasına
-`"durum": "bekliyor"` olarak yazar; loop API'yi kendisi yoklamak yerine bu dosyayı
-okur. Fotoğraflar `gelen_resimler/`, dosyalar (zip/csv/xlsx) `gelen_dosyalar/`
+Yalnız izinli özel mesajlar kuyruğa alınır. Bekleyen işleri `python scripts/tg_dinleyici.py --pending` ile oku. Fotoğraflar `gelen_resimler/`, dosyalar (zip/csv/xlsx) `gelen_dosyalar/`
 altına iner.
 
 **Bir botu tek süreç dinleyebilir.** İkincisi `409 Conflict` alır ve mesaj çalınır —

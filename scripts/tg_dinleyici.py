@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
 """Telegram long-poll listener.
 
-Writes every incoming message to telegram_kuyruk/gelen_mesajlar.jsonl the
+Writes each authorized message to telegram_kuyruk/gelen_mesajlar.jsonl the
 moment it arrives, so the Claude Code loop can read it from disk instead of
 polling the Bot API itself. Photos and documents are downloaded next to it.
 
 Only ONE process may long-poll a given bot. A second one gets 409 Conflict.
 
-Config: MCP_TELEGRAM_TOKEN, from the environment or from a .env file in the
+Config: MCP_TELEGRAM_TOKEN and MCP_TELEGRAM_CHAT_ID, from the environment or from a .env file in the
 repo root (see .env.example). No credentials live in this file.
 """
-import json, os, time
+import json, os, sys, time
 import requests
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,17 +20,50 @@ GELEN_F = os.path.join(KUYRUK, "gelen_mesajlar.jsonl")
 LOG_F = os.path.join(KUYRUK, "tg_dinleyici.log")
 
 
-def env_token():
-    tok = os.environ.get("MCP_TELEGRAM_TOKEN")
-    if tok:
-        return tok.strip()
+def setting(name):
+    if name in os.environ:
+        return os.environ[name].strip()
     env_path = os.path.join(BASE, ".env")
     if os.path.exists(env_path):
         with open(env_path, encoding="utf-8") as f:
             for line in f:
-                if line.startswith("MCP_TELEGRAM_TOKEN="):
+                if line.startswith(name + "="):
                     return line.split("=", 1)[1].strip().strip('"').strip("'")
-    raise SystemExit("MCP_TELEGRAM_TOKEN not set (env or .env)")
+    return ""
+
+
+def owner_id():
+    value = setting("MCP_TELEGRAM_CHAT_ID")
+    if not (value.isascii() and value.isdecimal() and 0 < len(value) <= 19 and int(value) > 0):
+        raise SystemExit("MCP_TELEGRAM_CHAT_ID must be a positive private user ID (env or .env)")
+    return int(value)
+
+
+def allowed(owner, sender, chat, kind):
+    return (type(owner) is int and owner > 0 and kind == "private"
+            and type(sender) is int and type(chat) is int and sender == chat == owner)
+
+
+def authorized_message(update, owner):
+    # Callback messages describe the bot's original post, not the caller.
+    if "callback_query" in update:
+        return None
+    message = update.get("message") or update.get("edited_message") or {}
+    sender = message.get("from") or {}
+    chat = message.get("chat") or {}
+    if allowed(owner, sender.get("id"), chat.get("id"), chat.get("type")):
+        return message
+
+
+def pending(lines, owner):
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if (isinstance(row, dict) and row.get("durum") == "bekliyor"
+                and allowed(owner, row.get("from_id"), row.get("chat_id"), row.get("chat_type"))):
+            yield row
 
 
 def log(msg):
@@ -53,7 +86,16 @@ def indir(tok, file_id, hedef_dir, ad):
 
 
 def main():
-    tok = env_token()
+    owner = owner_id()
+    if sys.argv[1:] == ["--pending"]:
+        if os.path.exists(GELEN_F):
+            with open(GELEN_F, encoding="utf-8") as lines:
+                for row in pending(lines, owner):
+                    print(json.dumps(row))
+        return
+    tok = setting("MCP_TELEGRAM_TOKEN")
+    if not tok:
+        raise SystemExit("MCP_TELEGRAM_TOKEN not set (env or .env)")
     os.makedirs(KUYRUK, exist_ok=True)
     offset = 0
     if os.path.exists(OFFSET_F):
@@ -76,10 +118,14 @@ def main():
                 offset = u["update_id"] + 1
                 with open(OFFSET_F, "w") as f:
                     f.write(str(offset))
-                m = u.get("message") or u.get("edited_message") or {}
+                m = authorized_message(u, owner)
+                if m is None:
+                    continue
                 kayit = {
                     "update_id": u["update_id"],
-                    "chat_id": (m.get("chat") or {}).get("id"),
+                    "from_id": m["from"]["id"],
+                    "chat_id": m["chat"]["id"],
+                    "chat_type": m["chat"]["type"],
                     "text": m.get("text") or m.get("caption") or "",
                     "ts": m.get("date"),
                     "durum": "bekliyor",
